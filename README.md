@@ -45,52 +45,6 @@ open http://localhost:3000/admin/sync/dashboard
 curl -X POST http://localhost:3000/api/sync
 ```
 
----
-
-## Local Setup (Without Docker)
-
-### Prerequisites
-
-- Ruby 3.2.2
-- PostgreSQL 15+
-- Redis 7+
-- Node.js 20+ (for JavaScript assets)
-
-### Installation
-
-```bash
-# Install dependencies
-bundle install
-yarn install
-
-# Setup environment variables
-cp .env.example .env
-# Edit .env with your external API URL
-
-# Setup database
-rails db:create db:migrate db:seed
-
-# Import sample data
-rake data:import[data/samples]
-```
-
-### Running Services
-
-Start each service in a separate terminal:
-
-```bash
-# Terminal 1: Rails server
-rails server              # http://localhost:3000
-
-# Terminal 2: Sidekiq (background jobs)
-bundle exec sidekiq
-
-# Terminal 3: Redis (if not running as system service)
-redis-server
-```
-
----
-
 ## Configuration
 
 Key environment variables (`.env`):
@@ -122,19 +76,19 @@ See `.env.example` for complete list.
 
 ```bash
 # Full test suite
-bundle exec rspec
+docker-compose exec web bundle exec rspec
 
 # With coverage report
-COVERAGE=true bundle exec rspec
+COVERAGE=true docker-compose exec web bundle exec rspec
 
 # Parallel execution (faster)
-bundle exec parallel_rspec spec/
+docker-compose exec web bundle exec parallel_rspec spec/
 
 # Specific test file
-bundle exec rspec spec/services/sync/pull_service_spec.rb
+docker-compose exec web bundle exec rspec spec/services/sync/pull_service_spec.rb
 
 # Mobile responsiveness tests
-bundle exec rspec spec/system/mobile/
+docker-compose exec web bundle exec rspec spec/system/mobile/
 
 # API contract validation (Hurl)
 hurl --test integration_tests.hurl
@@ -148,40 +102,41 @@ hurl --test integration_tests.hurl
 
 ```bash
 # All benchmarks
-rake benchmark:all
+docker-compose exec web rake benchmark:all
 
 # Specific suites
-rake benchmark:sync           # Sync operation speed
-rake benchmark:database       # Query performance
-rake benchmark:api_client     # HTTP client overhead
+docker-compose exec web rake benchmark:sync           # Sync operation speed
+docker-compose exec web rake benchmark:database       # Query performance
+docker-compose exec web rake benchmark:api_client     # HTTP client overhead
 ```
 
 ### CPU Profiling
 
 ```bash
 # Generate flamegraph
-rake profile:sync
+docker-compose exec web rake profile:sync
 
-# View results
-stackprof tmp/profiles/sync_stackprof_*.dump --flamegraph > flame.html
-open flame.html
+# View results (inside container)
+docker-compose exec web stackprof tmp/profiles/sync_stackprof_*.dump --flamegraph > flame.html
+
+# Open flamegraph (from host)
+firefox flame.html
 ```
 
 ### Memory Profiling
 
 ```bash
 # Generate memory allocation report
-rake profile:memory
+docker-compose exec web rake profile:memory
 
 # View results
-cat tmp/profiles/memory_report_*.txt
+docker-compose exec web cat tmp/profiles/memory_report_*.txt
 ```
 
 ### Request Profiling (Development)
 
 ```bash
-# Start server with profiler
-rails server
+# Server already running via docker-compose up
 
 # Visit any page with profiling parameters:
 # - Memory: http://localhost:3000/admin/sync/dashboard?pp=profile-memory
@@ -199,10 +154,10 @@ Run manually before releases for performance validation.
 
 ```bash
 # Import all JSON files from directory
-rake data:import[data/samples]
+docker-compose exec web rake data:import[data/samples]
 
 # Import with cleanup (delete existing data first)
-rake data:import[data/samples,clean]
+docker-compose exec web rake data:import[data/samples,clean]
 ```
 
 ### JSON File Format
@@ -242,9 +197,9 @@ Access the mobile-first admin interface at `http://localhost:3000/admin/sync`
 
 ```bash
 # Test different viewports
-open http://localhost:3000/admin/sync/dashboard?viewport=iphone
-open http://localhost:3000/admin/sync/dashboard?viewport=android
-open http://localhost:3000/admin/sync/dashboard?viewport=tablet
+firefox http://localhost:3000/admin/sync/dashboard?viewport=iphone
+firefox http://localhost:3000/admin/sync/dashboard?viewport=android
+firefox http://localhost:3000/admin/sync/dashboard?viewport=tablet
 
 # Or use browser DevTools responsive mode (F12 → Toggle Device Toolbar)
 ```
@@ -290,77 +245,6 @@ GET /api/sync/status
 
 See `integration_tests.hurl` for complete API contract.
 
----
-
-## Docker Commands
-
-```bash
-# Start services
-docker-compose up
-
-# Start in background
-docker-compose up -d
-
-# View logs
-docker-compose logs -f
-
-# Stop services
-docker-compose down
-
-# Rebuild after code changes
-docker-compose up --build
-
-# Execute commands in containers
-docker-compose exec web rails console
-docker-compose exec web bundle exec rspec
-docker-compose exec db psql -U postgres
-```
-
----
-
-## Troubleshooting
-
-### Sync Not Running
-
-```bash
-# Check Sidekiq status
-docker-compose exec web bundle exec sidekiqctl status
-
-# View sync logs
-docker-compose logs -f web | grep sync
-
-# Check Redis connectivity
-docker-compose exec web rails runner "puts Redis.new.ping"
-```
-
-### Database Issues
-
-```bash
-# Reset database
-docker-compose exec web rails db:reset
-
-# Check migrations
-docker-compose exec web rails db:migrate:status
-
-# Rollback last migration
-docker-compose exec web rails db:rollback
-```
-
-### Port Conflicts
-
-If port 3000 is already in use:
-
-```bash
-# Find process using port 3000
-lsof -i :3000
-
-# Kill process
-kill -9 <PID>
-
-# Or change port in docker-compose.yml
-```
-
-See `docs/TROUBLESHOOTING.md` for more details.
 
 ---
 
