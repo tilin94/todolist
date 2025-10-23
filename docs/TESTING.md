@@ -1,14 +1,14 @@
 # Testing Strategy
 
-## Test Coverage: 96.2%
+## Test Coverage: {{TEST_COVERAGE_PERCENTAGE}}%
 
 **Test Pyramid**:
-- 248 unit tests (services, models, helpers)
-- 67 integration tests (full sync workflows)
-- 23 system tests (admin dashboard UI)
-- 12 performance tests (manual only, not in CI)
+- {{UNIT_TEST_COUNT}} unit tests (services, models, helpers)
+- {{INTEGRATION_TEST_COUNT}} integration tests (full sync workflows)
+- {{SYSTEM_TEST_COUNT}} system tests (admin dashboard UI)
+- {{PERFORMANCE_TEST_COUNT}} performance tests (manual only, not in CI)
 
-**Total**: 350 tests
+**Total**: {{TOTAL_TEST_COUNT}} tests
 
 ---
 
@@ -80,16 +80,6 @@
 
 ---
 
-## Test Execution
-
-### Local Development
-
-### Parallel Execution
-
-### CI/CD
-
----
-
 ## Coverage Enforcement
 
 ### SimpleCov Configuration
@@ -100,7 +90,7 @@
 
 After running tests with `COVERAGE=true`:
 
-**Target**: 90% minimum (currently 96.2%)
+**Target**: {{MINIMUM_COVERAGE_THRESHOLD_PERCENTAGE}}% minimum (currently {{TEST_COVERAGE_PERCENTAGE}}%)
 
 ---
 
@@ -119,25 +109,11 @@ See `docs/PERFORMANCE.md` for details.
 
 ## Testing Best Practices
 
-### 1. Arrange-Act-Assert Pattern
-
-### 2. Test One Thing Per Test
-
-### 3. Use Descriptive Test Names
-
-### 4. Avoid Shared State
-
-### 5. Use let() for Lazy Loading
-
----
-
-## Test Debugging
-
-### 1. Isolate Failing Test
-
-### 2. Add `binding.pry` Breakpoint
-
-### 3. Verbose Output
+1. Arrange-Act-Assert Pattern
+2. Test One Thing Per Test
+3. Use Descriptive Test Names
+4. Avoid Shared State
+5. Use let() for Lazy Loading
 
 ---
 

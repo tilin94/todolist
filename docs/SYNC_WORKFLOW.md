@@ -14,9 +14,9 @@ This document details the implementation of bidirectional sync between local and
 
 ---
 
-## Sync Cycle
+## Sync Cycle (every 5 minutes)
 
-### Every 5 Minutes
+Every 5 Minutes
 
 ---
 
@@ -79,9 +79,8 @@ Before creating, always check:
 
 ## Conflict Resolution
 
-### Last-Write-Wins Strategy
-
-### Edge Case: Concurrent Modifications
+1. **Last-Write-Wins Strategy**
+2. **Concurrent Modifications management**
 
 **Scenario**: User A modifies locally at 10:00:00, User B modifies externally at 10:00:00.5
 
@@ -95,39 +94,12 @@ Before creating, always check:
 
 ## Idempotency Guarantees
 
-### Problem: Network Failure Mid-Operation
-
-### Solution: Always Check source_id
-
+**Problem**: Network Failure Mid-Operation
+**Solution**: Always Check source_id
 **Key**: `find_or_initialize_by(source_id: ...)` prevents duplicates
 
 ---
 
-## API URL Mapping
-
-### Challenge
-
-Local API:
-
-External API:
-
-### Solution: Client Abstraction
-
----
-
-## Performance Optimizations
-
-### 1. Eager Loading (N+1 Prevention)
-
-### 2. Batch Loading
-
-### 3. Parallel Processing
-
-**Caution**: Limit concurrency to avoid overwhelming external API
-
-### 4. Database Indexes
-
----
 
 ## Error Handling
 
@@ -154,10 +126,10 @@ External API:
 ### Key Metrics
 
 1. **Sync Success Rate**: `successful_syncs / total_syncs * 100`
-2. **Sync Duration**: p50, p95, p99 (target: <15s for 1000 records)
-3. **Conflict Rate**: `conflicts / total_records * 100` (target: <5%)
-4. **Error Rate**: `errors_per_hour` (alert if >10)
-5. **Queue Depth**: `pending_jobs` (alert if >100)
+2. **Sync Duration**: p50, p95, p99 (target: <{{SYNC_DURATION_TARGET_SECONDS}}s for {{SYNC_DURATION_RECORD_COUNT}} records)
+3. **Conflict Rate**: `conflicts / total_records * 100` (target: <{{TARGET_CONFLICT_RATE_PERCENTAGE}}%)
+4. **Error Rate**: `errors_per_hour` (alert if >{{ERROR_RATE_ALERT_THRESHOLD_PER_HOUR}})
+5. **Queue Depth**: `pending_jobs` (alert if >{{QUEUE_DEPTH_ALERT_THRESHOLD}})
 
 ### Logging Example
 

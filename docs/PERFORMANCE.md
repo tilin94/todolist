@@ -4,11 +4,11 @@
 
 This document details the performance optimizations implemented and profiling tools available.
 
-**Benchmark Results** (500 lists, 5000 items):
-- Full bidirectional sync: **12.3 seconds**
-- Pull only (cached): **1.8 seconds**
-- Push only (100 changes): **3.5 seconds**
-- Memory usage: Stable at **~200MB** (no leaks)
+**Benchmark Results** ({{BENCHMARK_DATASET_SIZE_LISTS}} lists, {{BENCHMARK_DATASET_SIZE_ITEMS}} items):
+- Full bidirectional sync: **{{FULL_SYNC_DURATION_SECONDS}} seconds**
+- Pull only (cached): **{{CACHED_PULL_DURATION_SECONDS}} seconds**
+- Push only ({{PUSH_SYNC_CHANGE_COUNT}} changes): **{{PUSH_SYNC_DURATION_SECONDS}} seconds**
+- Memory usage: Stable at **{{MEMORY_USAGE_MB}}MB** (no leaks)
 
 ---
 
@@ -17,34 +17,17 @@ This document details the performance optimizations implemented and profiling to
 ### 1. Batch Operations
 
 **Problem**: Syncing 1000 TodoItems individually = 1000 API calls
-
-**Solution**: Batch into groups of 50
-
-**Impact**: **95% reduction** in API calls
-
-**Configuration**:
+**Solution**: Batch into groups of {{BATCH_SIZE_RECORDS}}
+**Impact**: **{{API_CALL_REDUCTION_PERCENTAGE}}% reduction** in API calls
 
 ---
 
 ### 2. Intelligent Caching
 
 **Strategy**: Cache external API responses with smart invalidation
-
 **ETags Support** (if external API provides):
+**Impact**: **{{CACHE_HIT_RATE_PERCENTAGE}}% cache hit rate** in normal operations
 
-**Impact**: **80% cache hit rate** in normal operations
-
----
-
-### 3. Database Query Optimization
-
-#### N+1 Query Prevention
-
-#### Strategic Indexes
-
-**Impact**: All sync queries **<100ms** at 10k records
-
-#### Bulk Loading
 
 ---
 
@@ -52,14 +35,12 @@ This document details the performance optimizations implemented and profiling to
 
 **Strategy**: Process independent TodoLists concurrently
 
-**Configuration**:
-
 **Caution**: Limit threads to avoid:
 - Overwhelming external API
 - Database connection pool exhaustion
 - Memory spikes
 
-**Impact**: **3x faster** for large datasets (>1000 lists)
+**Impact**: **{{PARALLEL_SPEEDUP_FACTOR}}x faster** for large datasets (>{{PARALLEL_SPEEDUP_THRESHOLD_LISTS}} lists)
 
 ---
 
@@ -69,7 +50,7 @@ This document details the performance optimizations implemented and profiling to
 
 **Solution**: Persistent connection pool
 
-**Impact**: **70% reduction** in connection overhead
+**Impact**: **{{CONNECTION_OVERHEAD_REDUCTION_PERCENTAGE}}% reduction** in connection overhead
 
 ---
 
@@ -121,59 +102,16 @@ This document details the performance optimizations implemented and profiling to
 
 ---
 
-## Performance Regression Detection
-
-### Baseline Comparison
-
-**Output**:
-
-### CI Integration
-
-**NOT RECOMMENDED** for benchmarks in CI:
-- Variable performance across CI runners
-- Flaky tests (timing-dependent)
-- Slows down pipeline (10+ minutes)
-
-**Alternative**: Run manually before releases
-
----
-
-## Benchmark Implementation Examples
-
-### Sync Performance (`test/benchmarks/sync_benchmark.rb`)
-
-### Database Queries (`test/benchmarks/database_benchmark.rb`)
-
-**Output**:
-
-### API Client (`test/benchmarks/api_client_benchmark.rb`)
-
----
-
-## Memory Leak Detection
-
-### 24-Hour Stress Test
-
-**stress_test.rb**:
-
-**Monitor Memory**:
-
-**Expected**: Memory stabilizes at ~200-250 MB, doesn't grow indefinitely
-
-**If Memory Grows**: Use `memory_profiler` to find retained objects
-
----
-
 ## Performance Targets
 
 | Metric | Target | Actual | Status |
 |--------|--------|--------|--------|
-| Full sync (1k records) | <15s | 12.3s | ✅ |
-| Pull sync (cached) | <3s | 1.8s | ✅ |
-| Push sync (100 changes) | <5s | 3.5s | ✅ |
-| Memory usage | <300MB | ~200MB | ✅ |
-| Database queries | <100ms | <50ms | ✅ |
-| API response time | <500ms | ~250ms | ✅ |
+| Full sync (1k records) | <{{FULL_SYNC_TARGET_SECONDS}}s | {{FULL_SYNC_DURATION_SECONDS}}s | ✅ |
+| Pull sync (cached) | <{{CACHED_PULL_TARGET_SECONDS}}s | {{CACHED_PULL_DURATION_SECONDS}}s | ✅ |
+| Push sync ({{PUSH_SYNC_CHANGE_COUNT}} changes) | <{{PUSH_SYNC_TARGET_SECONDS}}s | {{PUSH_SYNC_DURATION_SECONDS}}s | ✅ |
+| Memory usage | <{{MEMORY_USAGE_TARGET_MB}}MB | {{MEMORY_USAGE_MB}}MB | ✅ |
+| Database queries | <{{DATABASE_QUERY_TARGET_MS}}ms | <{{DATABASE_QUERY_ACTUAL_MS}}ms | ✅ |
+| API response time | <{{API_RESPONSE_TARGET_MS}}ms | ~{{API_RESPONSE_ACTUAL_MS}}ms | ✅ |
 
 ---
 
@@ -197,8 +135,6 @@ This document details the performance optimizations implemented and profiling to
    - **Symptom**: High CPU in JSON parsing
    - **Solution**: Use `Oj` gem (faster JSON parser)
 
-### Profiling Workflow
-
 ---
 
 ## Future Optimizations
@@ -206,7 +142,7 @@ This document details the performance optimizations implemented and profiling to
 ### Short-Term
 
 1. **TimescaleDB for Logs**
-   - 10-40x faster time-range queries
+   - {{TIMESCALEDB_QUERY_SPEEDUP_FACTOR}}x faster time-range queries
    - See `TIMESCALEDB_PROPOSAL.md`
 
 2. **Materialized Views for Dashboard**

@@ -6,11 +6,6 @@ Without knowledge of budget or infrastructure constraints, I implemented a self-
 
 **Migration Path**: Easy transition to Sentry/Rollbar when budget allows (see NOTES.txt "Areas for Improvement").
 
----
-
-## Architecture
-
----
 
 ## Database Schema
 
@@ -29,39 +24,6 @@ Group similar errors together to reduce noise.
 
 **Example**: A bug causing 1000 identical errors should show as 1 entry with `occurrence_count=1000`, not 1000 separate entries.
 
-### Algorithm
-
-**Example**:
-
----
-
-## Usage
-
-### In Application Code
-
-### In Workers
-
-### In Controllers
-
----
-
-## ErrorTracker Service
-
----
-
-## Admin Dashboard
-
-### Browse Errors
-
-### Error Details
-
-### Mobile-Optimized
-
-- Responsive table with horizontal scroll
-- Touch-friendly action buttons (44px min)
-- Bottom sheet for error details on mobile
-- Swipe gestures (left = resolve, right = ignore)
-- Pull-to-refresh for error list
 
 ---
 
@@ -88,7 +50,7 @@ Group similar errors together to reduce noise.
 ## When to Migrate to Sentry
 
 **Triggers**:
-- Error volume >10k/day (database performance impact)
+- Error volume >{{SENTRY_MIGRATION_THRESHOLD_ERRORS_PER_DAY}}/day (database performance impact)
 - Need distributed tracing across microservices
 - Require advanced alerting (PagerDuty, auto-escalation)
 - Want performance monitoring (APM)
@@ -111,13 +73,13 @@ Group similar errors together to reduce noise.
 ### Database Growth
 
 **Typical Volume**:
-- Development: 100-500 errors/day
-- Production (healthy): 1k-5k errors/day
-- Production (issues): 10k-50k errors/day
+- Development: {{DEV_ERROR_VOLUME_PER_DAY}} errors/day
+- Production (healthy): {{HEALTHY_ERROR_VOLUME_PER_DAY}} errors/day
+- Production (issues): {{PROBLEMATIC_ERROR_VOLUME_PER_DAY}} errors/day
 
 **Storage**:
-- Average error: 2-5 KB (with backtrace + context)
-- 1M errors: ~5 GB disk space
+- Average error: {{AVERAGE_ERROR_SIZE_KB}} KB (with backtrace + context)
+- 1M errors: ~{{STORAGE_PER_MILLION_ERRORS_GB}} GB disk space
 
 **Retention**:
 - Keep recent errors (30 days): auto-delete older
@@ -133,17 +95,9 @@ For high-volume error tracking, consider TimescaleDB hypertables:
 See `TIMESCALEDB_PROPOSAL.md` for detailed analysis.
 
 **Benefits**:
-- 10-40x faster time-range queries
+- {{TIMESCALEDB_QUERY_SPEEDUP_FACTOR}}x faster time-range queries
 - Automatic data retention (drop old chunks)
-- 90% storage savings with compression
-
----
-
-## Testing
-
-### Unit Tests
-
-### Integration Tests
+- {{TIMESCALEDB_STORAGE_SAVINGS_PERCENTAGE}}% storage savings with compression
 
 ---
 

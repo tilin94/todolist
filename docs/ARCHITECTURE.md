@@ -176,41 +176,14 @@ See `docs/ERROR_TRACKING.md` for details.
 - `key` - String (e.g., `last_sync_at`, `circuit_breaker_state`)
 - `value` - JSONB (flexible storage)
 
----
-
-## Data Flow
-
-### Pull Sync Flow
-
-### Push Sync Flow
-
----
 
 ## Architectural Patterns
 
-### Service Object Pattern
-
-**Why**: Keeps controllers thin, business logic testable and reusable
-
-**Example**:
-
-### Repository Pattern
-
-**Why**: Abstracts data access, makes testing easier
-
-**Example**:
-
-### Command Pattern
-
-**Why**: Sync operations are discrete, reversible commands
-
-**Example**:
-
-### Circuit Breaker Pattern
-
-**Why**: Prevents cascading failures when external API is down
-
-See `app/services/circuit_breaker.rb`
+- **Service Object Pattern**: Business logic in `app/services/sync/` (Orchestrator, PullService, PushService)
+- **Repository Pattern**: Data access abstraction in query methods (e.g., `TodoList.pending_sync`)
+- **Command Pattern**: Sync operations as discrete commands in `app/commands/sync/`
+- **Circuit Breaker Pattern**: Failure isolation in `app/services/circuit_breaker.rb`
+- **Event Sourcing**: Audit trail via `sync_logs` table
 
 ---
 
@@ -259,9 +232,9 @@ See `app/services/circuit_breaker.rb`
 
 ### Current Capacity
 
-- **Tested**: 50k TodoLists, syncs in ~2 minutes
-- **Memory**: Stable at ~200MB (no leaks)
-- **Database**: All queries <100ms at 10k records
+- **Tested**: {{TESTED_DATASET_SIZE_LISTS}}k TodoLists, syncs in ~{{TESTED_SYNC_DURATION_MINUTES}} minutes
+- **Memory**: Stable at ~{{MEMORY_USAGE_MB}}MB (no leaks)
+- **Database**: All queries <{{DATABASE_QUERY_ACTUAL_MS}}ms at {{DATABASE_LOAD_TEST_RECORD_COUNT}}k records
 
 ### Scaling Strategies
 
@@ -271,7 +244,7 @@ See `app/services/circuit_breaker.rb`
 - Load balancing across workers
 
 #### Database Optimization
-- TimescaleDB for time-series logs (10-40x faster)
+- TimescaleDB for time-series logs ({{TIMESCALEDB_QUERY_SPEEDUP_FACTOR}}x faster)
 - Partitioning by date range
 - Read replicas for analytics queries
 
@@ -284,69 +257,6 @@ See `app/services/circuit_breaker.rb`
 - Batch operations (50 records/batch)
 - Parallel processing (5 threads)
 - Connection pooling
-
----
-
-## Security Considerations
-
-### Authentication
-
-- **Local API**: None (assumed internal network)
-- **External API**: None per spec
-- **Admin Dashboard**: Add authentication before production (Devise)
-
-### Input Validation
-
-- ActiveRecord validations on all models
-- Strong parameters in controllers
-- JSON schema validation for imports
-
-### SQL Injection Prevention
-
-- ActiveRecord ORM (parameterized queries)
-- Never use raw SQL with user input
-
-### XSS Prevention
-
-- Rails auto-escapes ERB templates
-- Content Security Policy headers
-- Sanitize user input in views
-
-### CSRF Protection
-
-- Rails built-in CSRF tokens
-- Verify authenticity token on mutations
-
-### Secrets Management
-
-- Environment variables for config
-- Never commit .env to git
-- Use Rails credentials for production secrets
-
----
-
-## Monitoring & Observability
-
-### Logging
-
-- **Structured JSON logs**: Easy parsing for log aggregators
-- **Log Levels**: Debug, Info, Warn, Error, Fatal
-- **Context**: Request ID, user ID, sync operation
-
-### Metrics
-
-- **Sync Success Rate**: % of successful syncs over time
-- **Sync Duration**: p50, p95, p99 latencies
-- **Error Rate**: Errors per hour/day
-- **Queue Depth**: Sidekiq pending jobs
-
-### Alerting
-
-- **Critical Errors**: >10 errors in 5 minutes
-- **Sync Failures**: >5 consecutive failures
-- **Queue Buildup**: >100 pending jobs
-- **Circuit Breaker**: When opened
-
 ### Tracing
 
 - Request ID propagation through entire sync workflow

@@ -12,7 +12,7 @@ Built with Ruby on Rails 7.1, PostgreSQL 15, Sidekiq 7.2, and DaisyUI 4.x.
 - ✅ Resilient retry mechanisms (exponential backoff, circuit breaker)
 - ✅ Custom error tracking system
 - ✅ Mobile-first admin dashboard
-- ✅ Comprehensive test suite (96% coverage)
+- ✅ Comprehensive test suite ({{TEST_COVERAGE_PERCENTAGE}}% coverage)
 - ✅ CI/CD pipeline with GitHub Actions
 - ✅ Performance profiling and benchmarking tools
 - ✅ Docker-based development environment
