@@ -4,45 +4,6 @@
 
 The synchronization system follows a service-oriented architecture with clear separation of concerns:
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                      Admin Dashboard (UI)                     │
-│              DaisyUI + Hotwire/Turbo + Stimulus              │
-└──────────────────────┬──────────────────────────────────────┘
-                       │
-                       ▼
-┌─────────────────────────────────────────────────────────────┐
-│                   Rails API + Controllers                     │
-└────────┬──────────────────────────────────┬─────────────────┘
-         │                                  │
-         ▼                                  ▼
-┌──────────────────┐              ┌──────────────────────┐
-│  Sync Services   │              │  Background Workers  │
-│  • Orchestrator  │◄────────────►│  • SyncScheduler     │
-│  • PullService   │              │  • PullSyncWorker    │
-│  • PushService   │              │  • PushSyncWorker    │
-│  • ConflictRes   │              │  • CleanupWorker     │
-│  • ErrorTracker  │              └──────────┬───────────┘
-└────────┬─────────┘                         │
-         │                                   │
-         ▼                                   ▼
-┌──────────────────┐              ┌──────────────────────┐
-│ ExternalAPIClient│              │  Sidekiq + Redis     │
-│  • Retry Logic   │              │  (Job Queue)         │
-│  • Circuit Break │              └──────────────────────┘
-│  • URL Mapping   │
-└────────┬─────────┘
-         │
-         ▼
-┌──────────────────────────────────────────────────────────────┐
-│                      PostgreSQL 15                             │
-│  • TodoLists/TodoItems (with sync metadata)                   │
-│  • sync_logs (audit trail)                                     │
-│  • error_logs (custom error tracking)                         │
-│  • sync_metadata (global state)                               │
-└────────────────────────────────────────────────────────────────┘
-```
-
 ---
 
 ## Core Components
@@ -121,22 +82,6 @@ The synchronization system follows a service-oriented architecture with clear se
 **Key Features**:
 
 #### Retry Logic with Exponential Backoff
-```ruby
-def with_retry(attempts: 3)
-  retries = 0
-  begin
-    yield
-  rescue Faraday::TimeoutError, Faraday::ConnectionFailed => e
-    retries += 1
-    if retries < attempts
-      sleep(5 ** retries)  # 5s, 25s
-      retry
-    else
-      raise SyncError, "Failed after #{attempts} attempts"
-    end
-  end
-end
-```
 
 #### Circuit Breaker Pattern
 - Tracks consecutive failures
@@ -150,11 +95,6 @@ Translates between local and external API conventions:
 - External: `/todolists/:id/todoitems`
 
 #### Connection Pooling
-```ruby
-Faraday.new do |conn|
-  conn.adapter :net_http_persistent, pool_size: 5
-end
-```
 
 ---
 
@@ -242,50 +182,7 @@ See `docs/ERROR_TRACKING.md` for details.
 
 ### Pull Sync Flow
 
-```
-1. SyncSchedulerWorker (cron) → PullSyncWorker
-2. PullSyncWorker → Orchestrator.perform
-3. Orchestrator → CircuitBreaker.check
-4. CircuitBreaker OK → PullService.call
-5. PullService → ExternalAPIClient.get_todolists (with cache)
-6. ExternalAPIClient → External API GET /todolists
-7. External API → Return JSON array of lists + items
-8. PullService → For each external list:
-   a. Find local by source_id
-   b. If not found → Create new local record
-   c. If found && external newer → Update local (log conflict if local dirty)
-   d. Recursively sync nested todo_items
-9. PullService → Mark synced: update last_synced_at, sync_status='synced'
-10. PullService → Log to sync_logs (success/failed, duration, count)
-```
-
 ### Push Sync Flow
-
-```
-1. SyncSchedulerWorker (cron) → PushSyncWorker
-2. PushSyncWorker → Orchestrator.perform
-3. Orchestrator → CircuitBreaker.check
-4. CircuitBreaker OK → PushService.call
-5. PushService → Query local records where:
-   - last_synced_at < updated_at OR
-   - source_id IS NULL
-6. PushService → Batch records into groups of 50
-7. For each batch:
-   a. New records (source_id IS NULL) → ExternalAPIClient.post
-   b. Modified records → ExternalAPIClient.patch
-   c. Deleted records (deleted_at NOT NULL) → ExternalAPIClient.delete
-8. ExternalAPIClient → External API (POST/PATCH/DELETE)
-9. On success:
-   - Update source_id (for new records)
-   - Update last_synced_at
-   - Set sync_status='synced'
-10. On failure:
-   - Increment retry_count
-   - Set sync_status='failed'
-   - Log to error_logs
-   - Re-queue for retry (exponential backoff)
-11. PushService → Log to sync_logs (batch results)
-```
 
 ---
 
@@ -296,58 +193,18 @@ See `docs/ERROR_TRACKING.md` for details.
 **Why**: Keeps controllers thin, business logic testable and reusable
 
 **Example**:
-```ruby
-# Instead of fat controller:
-class SyncController < ApplicationController
-  def trigger
-    # ... 100 lines of sync logic ...
-  end
-end
-
-# Use service object:
-class SyncController < ApplicationController
-  def trigger
-    Sync::Orchestrator.new.perform
-    render json: { status: 'started' }
-  end
-end
-```
 
 ### Repository Pattern
 
 **Why**: Abstracts data access, makes testing easier
 
 **Example**:
-```ruby
-# app/repositories/todolist_repository.rb
-class TodolistRepository
-  def find_by_source_id(source_id)
-    TodoList.find_by(source_id: source_id)
-  end
-
-  def pending_sync
-    TodoList.where('last_synced_at < updated_at OR source_id IS NULL')
-  end
-end
-```
 
 ### Command Pattern
 
 **Why**: Sync operations are discrete, reversible commands
 
 **Example**:
-```ruby
-# app/commands/sync/pull_command.rb
-class Sync::PullCommand
-  def execute
-    # ... pull logic ...
-  end
-
-  def rollback
-    # ... undo changes if needed ...
-  end
-end
-```
 
 ### Circuit Breaker Pattern
 
