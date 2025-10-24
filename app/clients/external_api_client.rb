@@ -1,5 +1,4 @@
 require 'faraday'
-require 'faraday/retry'
 
 class ExternalApiClient
   class ServerError < StandardError; end
@@ -12,6 +11,7 @@ class ExternalApiClient
   def initialize
     @base_url = ENV.fetch('EXTERNAL_API_URL', 'http://localhost:8080/api')
     @cache = {}
+    @cache_mutex = Mutex.new
   end
 
   # TodoLists endpoints
@@ -20,15 +20,21 @@ class ExternalApiClient
   end
 
   def create_todolist(params)
-    post('todolists', params)
+    result = post('todolists', params)
+    invalidate_cache('todolists')
+    result
   end
 
   def update_todolist(id, params)
-    patch("todolists/#{id}", params)
+    result = patch("todolists/#{id}", params)
+    invalidate_cache('todolists')
+    result
   end
 
   def delete_todolist(id)
-    delete("todolists/#{id}")
+    result = delete("todolists/#{id}")
+    invalidate_cache('todolists')
+    result
   end
 
   # TodoItems endpoints (URL mapping: todolists/:id/todoitems)
@@ -37,15 +43,21 @@ class ExternalApiClient
   end
 
   def create_todoitem(list_id, params)
-    post("todolists/#{list_id}/todoitems", params)
+    result = post("todolists/#{list_id}/todoitems", params)
+    invalidate_cache("todolists/#{list_id}/todoitems")
+    result
   end
 
   def update_todoitem(list_id, item_id, params)
-    patch("todolists/#{list_id}/todoitems/#{item_id}", params)
+    result = patch("todolists/#{list_id}/todoitems/#{item_id}", params)
+    invalidate_cache("todolists/#{list_id}/todoitems")
+    result
   end
 
   def delete_todoitem(list_id, item_id)
-    delete("todolists/#{list_id}/todoitems/#{item_id}")
+    result = delete("todolists/#{list_id}/todoitems/#{item_id}")
+    invalidate_cache("todolists/#{list_id}/todoitems")
+    result
   end
 
   private
@@ -54,7 +66,6 @@ class ExternalApiClient
     @connection ||= Faraday.new(url: @base_url) do |conn|
       # Request middleware
       conn.request :json # Encode request body as JSON
-      conn.request :retry, retry_options
 
       # Response middleware
       conn.response :json # Decode response body as JSON
@@ -68,40 +79,36 @@ class ExternalApiClient
     end
   end
 
-  def retry_options
-    {
-      max: MAX_RETRIES - 1, # max is number of retries, not total attempts (1 initial + 2 retries = 3 total)
-      interval: RETRY_DELAYS[0],
-      interval_randomness: 0.5, # Add jitter
-      backoff_factor: 5, # Exponential backoff multiplier
-      methods: [:get, :post, :patch, :delete], # Retry all methods
-      exceptions: [
-        Faraday::TimeoutError,
-        Faraday::ConnectionFailed,
-        'Timeout::Error'
-      ],
-      retry_block: lambda do |env:, options:, retry_count:, exception:, will_retry_in:|
-        Rails.logger.warn("Retry attempt #{retry_count + 1}/#{MAX_RETRIES - 1} for #{env.url}")
-      end
-    }
-  end
-
   def cached_get(path)
     cache_key = path
 
-    # Check if cached entry exists and hasn't expired
-    cached_entry = @cache[cache_key]
-    if cached_entry && cached_entry[:expires_at] > Time.current
-      return cached_entry[:value]
+    # Thread-safe cache check
+    @cache_mutex.synchronize do
+      # Check if cached entry exists and hasn't expired
+      cached_entry = @cache[cache_key]
+      if cached_entry && cached_entry[:expires_at] > Time.current
+        return cached_entry[:value]
+      end
     end
 
     # Cache miss or expired - fetch and store with TTL
     result = get(path)
-    @cache[cache_key] = {
-      value: result,
-      expires_at: Time.current + CACHE_TTL
-    }
+
+    @cache_mutex.synchronize do
+      @cache[cache_key] = {
+        value: result,
+        expires_at: Time.current + CACHE_TTL
+      }
+    end
+
     result
+  end
+
+  def invalidate_cache(pattern)
+    # Thread-safe cache invalidation
+    @cache_mutex.synchronize do
+      @cache.delete_if { |key, _| key.start_with?(pattern) }
+    end
   end
 
   def get(path)
@@ -125,14 +132,14 @@ class ExternalApiClient
     begin
       attempt += 1
       yield
-    rescue ServerError => e
+    rescue ServerError, Faraday::TimeoutError, Faraday::ConnectionFailed => e
       if attempt < MAX_RETRIES
         delay = RETRY_DELAYS[attempt - 1]
-        Rails.logger.warn("Retry attempt #{attempt}/#{MAX_RETRIES} after #{delay}s delay")
+        Rails.logger.warn("Retry attempt #{attempt}/#{MAX_RETRIES} after #{delay}s delay: #{e.class}")
         sleep(delay)
         retry
       else
-        Rails.logger.error("Max retries (#{MAX_RETRIES}) exhausted")
+        Rails.logger.error("Max retries (#{MAX_RETRIES}) exhausted for #{e.class}")
         raise e
       end
     end
