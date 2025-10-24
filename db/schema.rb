@@ -10,9 +10,46 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2025_10_24_030940) do
+ActiveRecord::Schema[7.1].define(version: 2025_10_24_033026) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
+
+  create_table "error_logs", force: :cascade do |t|
+    t.string "error_class"
+    t.text "error_message"
+    t.text "backtrace"
+    t.string "fingerprint"
+    t.integer "occurrence_count"
+    t.string "severity"
+    t.string "status"
+    t.datetime "last_seen_at"
+    t.jsonb "context"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+  end
+
+  create_table "sync_logs", force: :cascade do |t|
+    t.string "operation", null: false
+    t.string "resource_type", null: false
+    t.integer "resource_id"
+    t.string "status", default: "success", null: false
+    t.text "error_message"
+    t.jsonb "metadata", default: {}
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_at"], name: "index_sync_logs_on_created_at"
+    t.index ["metadata"], name: "index_sync_logs_on_metadata", using: :gin
+    t.index ["operation"], name: "index_sync_logs_on_operation"
+    t.index ["resource_type", "resource_id"], name: "index_sync_logs_on_resource_type_and_resource_id"
+    t.index ["status"], name: "index_sync_logs_on_status"
+  end
+
+  create_table "sync_metadata", force: :cascade do |t|
+    t.string "key"
+    t.jsonb "value"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+  end
 
   create_table "todo_items", force: :cascade do |t|
     t.bigint "todo_list_id", null: false
