@@ -1,0 +1,123 @@
+version: '3.8'
+
+services:
+  # Rails application
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: bundle exec rails server -b 0.0.0.0
+    volumes:
+      - .:/app
+      - bundle_cache:/usr/local/bundle
+    ports:
+      - "3000:3000"
+    depends_on:
+      - db
+      - redis
+    environment:
+      DATABASE_URL: postgresql://postgres:password@db:5432/crunchloop_sync_development
+      REDIS_URL: redis://redis:6379/0
+      RAILS_ENV: development
+      EXTERNAL_API_URL: http://external-api:8080/api
+    networks:
+      - crunchloop-network
+    stdin_open: true
+    tty: true
+
+  # PostgreSQL database
+  db:
+    image: postgres:15-alpine
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    environment:
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: crunchloop_sync_development
+    ports:
+      - "5432:5432"
+    networks:
+      - crunchloop-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Redis for Sidekiq
+  redis:
+    image: redis:7.2-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - crunchloop-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  # Sidekiq background jobs
+  sidekiq:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: bundle exec sidekiq
+    volumes:
+      - .:/app
+      - bundle_cache:/usr/local/bundle
+    depends_on:
+      - db
+      - redis
+    environment:
+      DATABASE_URL: postgresql://postgres:password@db:5432/crunchloop_sync_development
+      REDIS_URL: redis://redis:6379/0
+      RAILS_ENV: development
+    networks:
+      - crunchloop-network
+
+  # External API simulator (existing)
+  external-api:
+    build:
+      context: ./external_api_with_random_errors
+      dockerfile: Dockerfile
+    image: external-api:latest
+    container_name: external-api
+    environment:
+      # FastAPI app configuration
+      APP_MODULE: "external_api_with_random_errors:app"
+      PORT: "8080"
+      HOST: "0.0.0.0"
+
+      # Database configuration
+      DB_PATH: "/data/app.db"
+
+      # Error simulation settings (adjust for testing)
+      ERROR_RATE: "0.0"       # Set to "0.15" for 15% random failures
+      MAX_DELAY_SEC: "0"      # Set to "1.5" for latency jitter up to 1.5s
+    ports:
+      - "8080:8080"
+    volumes:
+      # Persist SQLite database
+      - ./data:/data
+      # Hot-reload for development (optional)
+      - ./external_api_with_random_errors/external_api_with_random_errors.py:/app/external_api_with_random_errors.py:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/api/health || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+    restart: unless-stopped
+    networks:
+      - crunchloop-network
+
+volumes:
+  postgres_data:
+  redis_data:
+  bundle_cache:
+
+networks:
+  crunchloop-network:
+    driver: bridge
