@@ -1,0 +1,34 @@
+#!/bin/bash
+# Pre-commit hook to run annotate, chusaku, and tests
+
+set -e
+
+echo "======================================"
+echo "Running pre-commit checks..."
+echo "======================================"
+
+echo ""
+echo "[1/3] Running annotate to update model annotations..."
+docker compose run --rm web bundle exec annotate --models 2>&1 | grep -v "level=warning" || true
+
+echo ""
+echo "[2/3] Running chusaku to update route annotations..."
+docker compose run --rm web bundle exec chusaku 2>&1 | grep -v "level=warning" || true
+
+# Check if there are any changed files from annotations to add
+if ! git diff --quiet; then
+  echo ""
+  echo "Annotations updated. Adding changes to commit..."
+  git add -A .
+fi
+
+echo ""
+echo "[3/3] Running test suite..."
+echo "======================================"
+docker compose run --rm web bundle exec rspec
+
+echo ""
+echo "======================================"
+echo "✅ All pre-commit checks passed!"
+echo "======================================"
+exit 0

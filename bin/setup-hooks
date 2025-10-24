@@ -1,0 +1,17 @@
+#!/bin/bash
+# Setup git hooks for the project
+
+echo "Setting up git hooks..."
+
+# Copy pre-commit hook
+cp bin/hooks/pre-commit .git/hooks/pre-commit
+chmod +x .git/hooks/pre-commit
+
+echo "✅ Git hooks installed successfully!"
+echo ""
+echo "The pre-commit hook will:"
+echo "  1. Update model annotations (annotate)"
+echo "  2. Update route annotations (chusaku)"
+echo "  3. Run full test suite (rspec)"
+echo ""
+echo "Commits will be blocked if tests fail."
