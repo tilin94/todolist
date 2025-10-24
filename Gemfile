@@ -50,8 +50,9 @@ gem "bootsnap", require: false
 # Environment variables management
 gem "dotenv-rails", groups: [:development, :test]
 
-# HTTP client for API requests
-gem "httparty", "~> 0.21"
+# HTTP client for API requests with retry middleware
+gem "faraday", "~> 2.7"
+gem "faraday-retry", "~> 2.2"
 
 # JSON API serialization
 gem "jsonapi-serializer", "~> 2.2"
