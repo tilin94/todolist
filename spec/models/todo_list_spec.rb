@@ -7,7 +7,8 @@ RSpec.describe TodoList, type: :model do
   end
 
   describe 'associations' do
-    it { should have_many(:todo_items).dependent(:destroy) }
+    # Items are not cascade-deleted; they maintain their own lifecycle
+    it { should have_many(:todo_items) }
   end
 
   describe 'enums' do

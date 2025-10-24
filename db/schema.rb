@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2025_10_24_033026) do
+ActiveRecord::Schema[7.1].define(version: 2025_10_24_041853) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -26,6 +26,12 @@ ActiveRecord::Schema[7.1].define(version: 2025_10_24_033026) do
     t.jsonb "context"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.index ["context"], name: "index_error_logs_on_context", using: :gin
+    t.index ["fingerprint"], name: "index_error_logs_on_fingerprint"
+    t.index ["last_seen_at"], name: "index_error_logs_on_last_seen_at"
+    t.index ["severity"], name: "index_error_logs_on_severity"
+    t.index ["status", "severity"], name: "index_error_logs_on_status_and_severity"
+    t.index ["status"], name: "index_error_logs_on_status"
   end
 
   create_table "sync_logs", force: :cascade do |t|
@@ -49,18 +55,25 @@ ActiveRecord::Schema[7.1].define(version: 2025_10_24_033026) do
     t.jsonb "value"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.index ["key"], name: "index_sync_metadata_on_key", unique: true
+    t.index ["value"], name: "index_sync_metadata_on_value", using: :gin
   end
 
   create_table "todo_items", force: :cascade do |t|
     t.bigint "todo_list_id", null: false
-    t.text "description"
-    t.boolean "completed"
+    t.text "description", null: false
+    t.boolean "completed", default: false, null: false
     t.string "source_id"
     t.datetime "last_synced_at"
-    t.string "sync_status"
+    t.string "sync_status", default: "pending", null: false
     t.datetime "deleted_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.index ["completed"], name: "index_todo_items_on_completed"
+    t.index ["deleted_at"], name: "index_todo_items_on_deleted_at"
+    t.index ["source_id"], name: "index_todo_items_on_source_id", unique: true, where: "(deleted_at IS NULL)"
+    t.index ["sync_status", "deleted_at"], name: "index_todo_items_on_sync_status_and_deleted_at"
+    t.index ["sync_status"], name: "index_todo_items_on_sync_status"
     t.index ["todo_list_id"], name: "index_todo_items_on_todo_list_id"
   end
 

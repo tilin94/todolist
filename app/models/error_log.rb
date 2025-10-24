@@ -17,10 +17,9 @@ class ErrorLog < ApplicationRecord
   scope :recent, -> { order(last_seen_at: :desc) }
 
   def increment_occurrence!
-    update!(
-      occurrence_count: occurrence_count + 1,
-      last_seen_at: Time.current
-    )
+    # Use atomic increment to avoid race conditions
+    increment!(:occurrence_count)
+    touch(:last_seen_at)
   end
 
   private
