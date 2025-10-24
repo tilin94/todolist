@@ -92,6 +92,12 @@ group :development do
   gem "rubocop-rspec", "~> 2.25", require: false
   gem "rubocop-performance", "~> 1.19", require: false
 
+  # Annotate models with schema information
+  gem "annotate", "~> 3.2"
+
+  # Annotate routes with controller actions
+  gem "chusaku", "~> 1.0", require: false
+
   # Add speed badges [https://github.com/MiniProfiler/rack-mini-profiler]
   # gem "rack-mini-profiler"
 

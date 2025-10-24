@@ -1,3 +1,29 @@
+# == Schema Information
+#
+# Table name: error_logs
+#
+#  id               :bigint           not null, primary key
+#  backtrace        :text
+#  context          :jsonb
+#  error_class      :string
+#  error_message    :text
+#  fingerprint      :string
+#  last_seen_at     :datetime
+#  occurrence_count :integer
+#  severity         :string
+#  status           :string
+#  created_at       :datetime         not null
+#  updated_at       :datetime         not null
+#
+# Indexes
+#
+#  index_error_logs_on_context              (context) USING gin
+#  index_error_logs_on_fingerprint          (fingerprint)
+#  index_error_logs_on_last_seen_at         (last_seen_at)
+#  index_error_logs_on_severity             (severity)
+#  index_error_logs_on_status               (status)
+#  index_error_logs_on_status_and_severity  (status,severity)
+#
 require 'digest'
 
 class ErrorLog < ApplicationRecord
